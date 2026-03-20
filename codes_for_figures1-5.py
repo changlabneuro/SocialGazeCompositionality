@@ -1,5 +1,6 @@
 #%% import libs
 import copy
+import os
 import matplotlib.pyplot as plt    
 import numpy as np
 import pandas as pd
@@ -625,49 +626,108 @@ for i, neurType in enumerate(neurTypes):
         plt.show()
 #%% load data for figure 4D
 figure_4D_data = pkl.load(open('figure_4D_data.pkl', 'rb'))
-decoStatGeneACCgBladmPFCOfc_with_linear = figure_4D_data['decoStatGeneACCgBladmPFCOfc_with_linear']
-decoStatGeneACCgBladmPFCOfc_without_linear = figure_4D_data['decoStatGeneACCgBladmPFCOfc_without_linear']
-decoStatGeneACCgBladmPFCOfcShuffle_with_linear = figure_4D_data['decoStatGeneACCgBladmPFCOfcShuffle_with_linear']
-decoStatGeneACCgBladmPFCOfcShuffle_without_linear = figure_4D_data['decoStatGeneACCgBladmPFCOfcShuffle_without_linear']
-decoContGeneACCgBladmPFCOfc_with_linear = figure_4D_data['decoContGeneACCgBladmPFCOfc_with_linear']
-decoContGeneACCgBladmPFCOfc_without_linear = figure_4D_data['decoContGeneACCgBladmPFCOfc_without_linear']
-decoContGeneACCgBladmPFCOfcShuffle_with_linear = figure_4D_data['decoContGeneACCgBladmPFCOfcShuffle_with_linear']
-decoContGeneACCgBladmPFCOfcShuffle_without_linear = figure_4D_data['decoContGeneACCgBladmPFCOfcShuffle_without_linear']
-#%% plot figure 4D
-areas = ['BLA','ACCg','dmPFC','OFC']
-colors = ['#1f77b4', '#9467bd', 'none', 'gray', 'gray']
-with plt.style.context('style_paper.mplstyle'):
-    fig, ax = plt.subplots(figsize=(3.54, 3.45/2.2))  # Adjust aspect ratio for horizontal layout
-    for i, j in enumerate([1,0,2,3]):
-        plt.bar([i*1], decoStatGeneACCgBladmPFCOfc_with_linear[j], color=colors[0], width=0.25,edgecolor=colors[0],label =  'With linear mixed neurons')
-        plt.bar([i*1+0.3], decoStatGeneACCgBladmPFCOfc_without_linear[j], color=[], width=0.25,edgecolor=colors[0],label =  'Without linear mixed neurons')
-        plt.errorbar([i*1], [np.nanmean(decoStatGeneACCgBladmPFCOfcShuffle_with_linear[j])] , yerr=[np.nanstd(decoStatGeneACCgBladmPFCOfcShuffle_with_linear[j])], 
-                    linestyle='none', color='black', lw=0.1, capsize=0.5, label='Shuffled data ± 1 std')
-        plt.errorbar([i*1+0.3], [np.nanmean(decoStatGeneACCgBladmPFCOfcShuffle_without_linear[j])] , yerr=[np.nanstd(decoStatGeneACCgBladmPFCOfcShuffle_without_linear[j])], 
-                    linestyle='none', color='black', lw=0.1, capsize=0.5, label='Shuffled data ± 1 std')
-    plt.ylabel('State \ngeneralization')
-    # plt.legend(bbox_to_anchor = [0,1])
-    plt.xticks([0.15,1.15,2.15,3.15],areas)
-    fileName = 'fig4D_stateGeneChange.pdf'
-    # plt.savefig(fileName,dpi = 600)
-plt.show()
+#%% plot figure 4D`
+regions = ['BLA','ACCg',  'dmPFC', 'OFC']
+labels = ['linear', 'state', 'content', 'state+content']
+def hex_to_rgb(hex_color):
+    hex_color = hex_color.lstrip('#')
+    return np.array([int(hex_color[i:i+2], 16) for i in (0, 2, 4)])
+def rgb_to_hex(rgb):
+    return '#{:02x}{:02x}{:02x}'.format(*rgb.astype(int))
+
+def mix_colors(hex1, hex2):
+    return rgb_to_hex((hex_to_rgb(hex1) + hex_to_rgb(hex2)) / 2)
+
+color_linear = "#fdb813"
+color_content = "#865dad"
+color_state = "#236ba4"
+color_mix = mix_colors(color_content, color_state)
+
+colors = [color_linear, color_state, color_content, color_mix]
+path3 = '/Users/qiguangyao/Library/CloudStorage/OneDrive-YaleUniversity/postDocProg/intermediates/code_data/revision_figures/'
 
 with plt.style.context('style_paper.mplstyle'):
-    fig, ax = plt.subplots(figsize=(3.54, 3.45/2.2))  # Adjust aspect ratio for horizontal layout
+
+    f, ax1 = plt.subplots(ncols=4, nrows=1, sharey=False,sharex = True, figsize=[3.54*2,3.54/1.5])
+    for i, region in enumerate(regions):
+        data = figure_4D_data[0][region]['means']
+        means = figure_4D_data[0][region]['means']
+        sems = figure_4D_data[0][region]['sems']
+        # means = [np.mean(d) for d in data]
+        # sems = [np.std(d)/np.sqrt(len(d)) for d in data]
+        
+        # save means and sems for later use and statistical testing
+        # pkl.dump({'means': means, 'sems': sems}, open(os.path.join(path3, f'{region}_removLinearUpdate_stats.pkl'), 'wb'))
+        plt.subplot(1, 4, i+1)
+        plt.bar(range(4), means, yerr=sems,color=colors)
+        
+        plt.title(region)
+        if i ==0:
+            plt.ylabel('Generalization performance')
+            # plt.xticks(range(4), labels, rotation=30)
+            plt.xticks(range(4), labels, rotation=30)
+            # plt.xlabel("Neuron removal condition (n-matched)")
+        plt.ylim(bottom = 0.6)
+        
     
-    for i, j in enumerate([1,0,2,3]):
-        plt.bar([i*1], decoContGeneACCgBladmPFCOfc_with_linear[j], color=colors[1], width=0.25,edgecolor=colors[1],label =  'With linear mixed neurons')
-        plt.bar([i*1+0.3], decoContGeneACCgBladmPFCOfc_without_linear[j], color=[], width=0.25,edgecolor=colors[1],label =  'Without linear mixed neurons')
-        plt.errorbar([i*1], [np.nanmean(decoContGeneACCgBladmPFCOfcShuffle_with_linear[j])] , yerr=[np.nanstd(decoContGeneACCgBladmPFCOfcShuffle_with_linear[j]) ], 
-                    linestyle='none', color='black', lw=0.1, capsize=0.5, label='Shuffled data ± 1 std')
-        plt.errorbar([i*1+0.3], [np.nanmean(decoContGeneACCgBladmPFCOfcShuffle_without_linear[j])] , yerr=[np.nanstd(decoContGeneACCgBladmPFCOfcShuffle_without_linear[j])], 
-                    linestyle='none', color='black', lw=0.1, capsize=0.5, label='Shuffled data ± 1 std')
-    plt.ylabel('Content\ngeneralization')
-    # plt.legend(bbox_to_anchor = [0,1])
-    plt.xticks([0.15,1.15,2.15,3.15],areas)
-    fileName = 'fig4D_contGeneChange.pdf'
-    # plt.savefig(fileName,dpi = 600)
+    plt.tight_layout()
+    fileName = 'fig4D.pdf'
+    # plt.savefig(fileName, dpi=300)
+        
+        # 
 plt.show()
+
+
+
+
+
+
+
+# #%%
+# figure_4D_data = pkl.load(open('figure_4D_data.pkl', 'rb'))
+# decoStatGeneACCgBladmPFCOfc_with_linear = figure_4D_data['decoStatGeneACCgBladmPFCOfc_with_linear']
+# decoStatGeneACCgBladmPFCOfc_without_linear = figure_4D_data['decoStatGeneACCgBladmPFCOfc_without_linear']
+# decoStatGeneACCgBladmPFCOfcShuffle_with_linear = figure_4D_data['decoStatGeneACCgBladmPFCOfcShuffle_with_linear']
+# decoStatGeneACCgBladmPFCOfcShuffle_without_linear = figure_4D_data['decoStatGeneACCgBladmPFCOfcShuffle_without_linear']
+# decoContGeneACCgBladmPFCOfc_with_linear = figure_4D_data['decoContGeneACCgBladmPFCOfc_with_linear']
+# decoContGeneACCgBladmPFCOfc_without_linear = figure_4D_data['decoContGeneACCgBladmPFCOfc_without_linear']
+# decoContGeneACCgBladmPFCOfcShuffle_with_linear = figure_4D_data['decoContGeneACCgBladmPFCOfcShuffle_with_linear']
+# decoContGeneACCgBladmPFCOfcShuffle_without_linear = figure_4D_data['decoContGeneACCgBladmPFCOfcShuffle_without_linear']
+# #%% plot figure 4D
+# areas = ['BLA','ACCg','dmPFC','OFC']
+# colors = ['#1f77b4', '#9467bd', 'none', 'gray', 'gray']
+# with plt.style.context('style_paper.mplstyle'):
+#     fig, ax = plt.subplots(figsize=(3.54, 3.45/2.2))  # Adjust aspect ratio for horizontal layout
+#     for i, j in enumerate([1,0,2,3]):
+#         plt.bar([i*1], decoStatGeneACCgBladmPFCOfc_with_linear[j], color=colors[0], width=0.25,edgecolor=colors[0],label =  'With linear mixed neurons')
+#         plt.bar([i*1+0.3], decoStatGeneACCgBladmPFCOfc_without_linear[j], color=[], width=0.25,edgecolor=colors[0],label =  'Without linear mixed neurons')
+#         plt.errorbar([i*1], [np.nanmean(decoStatGeneACCgBladmPFCOfcShuffle_with_linear[j])] , yerr=[np.nanstd(decoStatGeneACCgBladmPFCOfcShuffle_with_linear[j])], 
+#                     linestyle='none', color='black', lw=0.1, capsize=0.5, label='Shuffled data ± 1 std')
+#         plt.errorbar([i*1+0.3], [np.nanmean(decoStatGeneACCgBladmPFCOfcShuffle_without_linear[j])] , yerr=[np.nanstd(decoStatGeneACCgBladmPFCOfcShuffle_without_linear[j])], 
+#                     linestyle='none', color='black', lw=0.1, capsize=0.5, label='Shuffled data ± 1 std')
+#     plt.ylabel('State \ngeneralization')
+#     # plt.legend(bbox_to_anchor = [0,1])
+#     plt.xticks([0.15,1.15,2.15,3.15],areas)
+#     fileName = 'fig4D_stateGeneChange.pdf'
+#     # plt.savefig(fileName,dpi = 600)
+# plt.show()
+
+# with plt.style.context('style_paper.mplstyle'):
+#     fig, ax = plt.subplots(figsize=(3.54, 3.45/2.2))  # Adjust aspect ratio for horizontal layout
+    
+#     for i, j in enumerate([1,0,2,3]):
+#         plt.bar([i*1], decoContGeneACCgBladmPFCOfc_with_linear[j], color=colors[1], width=0.25,edgecolor=colors[1],label =  'With linear mixed neurons')
+#         plt.bar([i*1+0.3], decoContGeneACCgBladmPFCOfc_without_linear[j], color=[], width=0.25,edgecolor=colors[1],label =  'Without linear mixed neurons')
+#         plt.errorbar([i*1], [np.nanmean(decoContGeneACCgBladmPFCOfcShuffle_with_linear[j])] , yerr=[np.nanstd(decoContGeneACCgBladmPFCOfcShuffle_with_linear[j]) ], 
+#                     linestyle='none', color='black', lw=0.1, capsize=0.5, label='Shuffled data ± 1 std')
+#         plt.errorbar([i*1+0.3], [np.nanmean(decoContGeneACCgBladmPFCOfcShuffle_without_linear[j])] , yerr=[np.nanstd(decoContGeneACCgBladmPFCOfcShuffle_without_linear[j])], 
+#                     linestyle='none', color='black', lw=0.1, capsize=0.5, label='Shuffled data ± 1 std')
+#     plt.ylabel('Content\ngeneralization')
+#     # plt.legend(bbox_to_anchor = [0,1])
+#     plt.xticks([0.15,1.15,2.15,3.15],areas)
+#     fileName = 'fig4D_contGeneChange.pdf'
+#     # plt.savefig(fileName,dpi = 600)
+# plt.show()
 #%% --------- figure 5 ---------
 #%% load figure 5A data
 figure_5A_data = pkl.load(open('figure_5A_data.pkl', 'rb'))
