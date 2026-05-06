@@ -16,6 +16,7 @@ data1C1 = pkl.load(open('figure_1C1_data.pkl', 'rb'))["data1C1"]
 for k in range(len(data1C1)):
     bars_soci = data1C1[k]['bars_social']
     bars_non_soci = data1C1[k]['bars_non_social']
+    print(bars_soci,bars_non_soci)
     # =========================
     # plotting
     # =========================
@@ -478,33 +479,65 @@ plt.show()
 #%% import figure 3D right_StatContSDGene_data
 figure_3D_right_StatContSDGene_data = pkl.load(open('figure_3D_right_StatContSDGene_data.pkl','rb'))
 values_coll = figure_3D_right_StatContSDGene_data['values_coll']
+observed_dists_coll= figure_3D_right_StatContSDGene_data['observed_dists_coll']
 mean_shuffle_coll = figure_3D_right_StatContSDGene_data['mean_shuffle_coll']
 std_shuffle_coll = figure_3D_right_StatContSDGene_data['std_shuffle_coll'] 
 areas = ['ACCg','BLA','dmPFC','OFC']
 hypoLabes = ['State','Content']
 #%% plot figure 3D right_StatContSDGene
+#%% plot figure 3D right_StatContSDGene
 for a in range(4):
     with plt.style.context('style_paper.mplstyle'):
-        fig, ax = plt.subplots(figsize=(3.54/1.5, 3.45/2.5))  # Adjust aspect ratio for horizontal layout
-        height = 0.1  # Bar height instead of width
+
+        fig, ax = plt.subplots(figsize=(3.54/1.5, 3.45/2.5))
+        height = 0.1
         y_positions = [1 + i * height for i in range(3)]
+
+        # Observed mean (bar height)
         values = values_coll[a]
+        # Observed 1000-iteration distributions
+        observed_dists = observed_dists_coll[a]
+        # Drop NaNs
+        observed_dists = [d[~np.isnan(d)] for d in observed_dists]
         mean_shuffle = mean_shuffle_coll[a]
         std_shuffle = std_shuffle_coll[a]
-        # Create horizontal bars
-        colors = ['gray','#1f77b4', '#9467bd', 'gray']  # Last two bars are gray
+        colors = ['gray', '#1f77b4', '#9467bd']
+        # ---- Bars (observed mean) ----
         for i in range(len(values)):
-            plt.barh(y_positions[i], values[i], color=colors[i], height=height*0.75, label=areas[0],edgecolor='black')
-        # Add error bars
-        plt.errorbar(mean_shuffle, y_positions, xerr=std_shuffle, 
-                    linestyle='none', color='black', lw=0.1, capsize=0.5, label='Shuffled data ± 1 std')
-    
-        # Y-axis labels
-        plt.yticks(y_positions, [ 'Shattering Dim.', 'State Gen.', 'Content Gen.'])#'State Deco.', 'Content Deco.',
-    
-        plt.xlim([0, 1])  # Adjust x-axis rangeS
-        plt.xlabel('Performance')
-        # plt.title(areas[a])
+            ax.barh(y_positions[i], values[i],
+                    color=colors[i], height=height * 0.75,
+                    edgecolor='black', alpha=0.7,
+                    zorder=2)
+
+        # ---- Violin plot of observed 1000 iterations ----
+        violin_width = height * 0.65   # full height of violin
+        parts = ax.violinplot(
+            observed_dists,
+            positions=y_positions,
+            vert=False,                # horizontal violins
+            widths=violin_width,
+            showmeans=False,
+            showmedians=False,
+            showextrema=False,
+        )
+        # Style violin bodies
+        for pc in parts['bodies']:
+            pc.set_facecolor('black')
+            pc.set_edgecolor('none')
+            pc.set_alpha(0.35)
+            pc.set_zorder(3)
+
+        # ---- Error bars showing null mean ± SD ----
+        ax.errorbar(mean_shuffle, y_positions, xerr=std_shuffle,
+                    linestyle='none', color='black',
+                    lw=1.0, capsize=2.0,
+                    zorder=4,
+                    label='Shuffled data ± 1 SD')
+
+        ax.set_yticks(y_positions)
+        ax.set_yticklabels(['Shattering Dim.', 'State Gen.', 'Content Gen.'])
+        ax.set_xlim([0, 1])
+        ax.set_xlabel('Performance')
         fileName = 'fig3D_right_StatContSDGene'+areas[a]+'.pdf'
         # plt.savefig(fileName,dpi = 600)
     plt.show()
@@ -566,64 +599,95 @@ with plt.style.context('style_paper.mplstyle'):
 plt.show()
 #%% load data for figure 4C
 figure_4C_data = pkl.load(open('figure_4C_data.pkl', 'rb'))   
-examDataColl = figure_4C_data['examDataColl']
-#%% plot figure 4C
-neurTypes = ['PureContent','PureState','LinearMix']
-for i, neurType in enumerate(neurTypes):
-    means = examDataColl[neurType]['means']
-    sems = examDataColl[neurType]['sems']    
+examNeurDataColl = figure_4C_data['examNeurDataColl']
+seleIndes = [1038,1147,1042]
+for i in seleIndes:
+    # means = examNeurDataColl[i]['means']
+    # sems = examNeurDataColl[i]['sems']
+    counts = examNeurDataColl[i]['counts']
+    df = examNeurDataColl[i]['df']
+    normFiringRates = df['FiringRate'].values
     x_labels = ['Face', 'Object']
     x = np.arange(len(x_labels))
     bar_width = 0.35
     with plt.style.context('style_paper.mplstyle'):
-        f, ax = plt.subplots(ncols=1, nrows=1, sharey=False, sharex=False, figsize=[3.54/2, 3.54/2.5])
-        # Colors
+        fig, ax = plt.subplots(
+            ncols=1,
+            nrows=1,
+            figsize=[3.54 / 2, 3.54 / 2.5]
+        )
         face_color = '#e97f26'
         object_color = '#6bba44'
-        
-        # face_color = '#808080'
-        # object_color = '#808080'
-        
-        # fig, ax = plt.subplots(figsize=(2.2, 2))
-        
-        # Plot bars
         for ii, content in enumerate(x_labels):
-            high_color = face_color if content == 'Face' else object_color
-        
-            # High state = filled
-            ax.bar(x[ii] - bar_width/1.8,
-                    means[content, 'High state'],
-                    yerr=sems[content, 'High state'],
-                    width=bar_width,
-                    color=high_color,
-                    edgecolor=high_color,
-                    label='High state' if i == 0 else "")
-        
-            # Low state = empty with matching edge color
-            ax.bar(x[ii] + bar_width/1.8,
-                    means[content, 'Low state'],
-                    yerr=sems[content, 'Low state'],
-                    width=bar_width,
-                    color='white',
-                    ls = '--',
-                    edgecolor=high_color,
-                    linewidth=1.5,
-                    label='Low state' if i == 0 else "")
-        
-        # Labels and layout
+            color = face_color if content == 'Face' else object_color
+            x_high = x[ii] - bar_width / 1.8
+            x_low = x[ii] + bar_width / 1.8
+
+            high_key = (content, 'High state')
+            low_key = (content, 'Low state')
+
+            high_vals = df[
+                (df['Content'] == content)
+                & (df['State'] == 'High state')
+            ]['FiringRate'].values
+
+            low_vals = df[
+                (df['Content'] == content)
+                & (df['State'] == 'Low state')
+            ]['FiringRate'].values
+            # -------------------------
+            # Boxplot as distribution summary
+            # -------------------------
+            bp = ax.boxplot(
+                [high_vals, low_vals],
+                positions=[x_high, x_low],
+                widths=0.22,
+                patch_artist=True,
+                showfliers=False,
+                medianprops={
+                    'color': 'black',
+                    'linewidth': 1.0
+                },
+                boxprops={
+                    'linewidth': 1.0
+                },
+                whiskerprops={
+                    'linewidth': 0.8
+                },
+                capprops={
+                    'linewidth': 0.8
+                },
+                zorder=2
+            )
+            bp['boxes'][0].set_facecolor(color)
+            bp['boxes'][0].set_alpha(0.30)
+            bp['boxes'][0].set_edgecolor(color)
+            bp['boxes'][1].set_facecolor('white')
+            bp['boxes'][1].set_alpha(1.0)
+            bp['boxes'][1].set_edgecolor(color)
+            bp['boxes'][1].set_linestyle('--')
+            for whisker in bp['whiskers']:
+                whisker.set_color(color)
+            for cap in bp['caps']:
+                cap.set_color(color)
         ax.set_xticks(x)
         ax.set_xticklabels(x_labels)
         ax.set_xlabel('Content')
-        ax.set_ylabel("Firing rate\n(normalized)")
-        # ax.set_ylim(0, 1)
-        ax.legend(frameon=False, loc='best')
-        # ax.set_title(f"Neuron {i}")
-        fileName = 'fig4C_example_'+neurType+'.pdf'
+        ax.set_ylabel('Firing rate\n(normalized)')
+        # ax.set_ylim(0, 1.12)
+        ax.spines['top'].set_visible(False)
+        ax.spines['right'].set_visible(False)
+        fileName = (
+            'fig4C_example'
+            + '_inde_'
+            + str(i)
+            + '_'
+            + '_boxplot_update.pdf'
+        )
         plt.tight_layout()
-        # plt.savefig(fileName, dpi=300)
-        
-        # plt.tight_layout()
-        plt.show()
+        # Uncomment to save
+        # plt.savefig(figPath + fileName, dpi=300, bbox_inches='tight')
+    plt.show()
 #%% load data for figure 4D
 figure_4D_data = pkl.load(open('figure_4D_data.pkl', 'rb'))
 #%% plot figure 4D`
@@ -642,92 +706,85 @@ color_linear = "#fdb813"
 color_content = "#865dad"
 color_state = "#236ba4"
 color_mix = mix_colors(color_content, color_state)
-
 colors = [color_linear, color_state, color_content, color_mix]
-path3 = '/Users/qiguangyao/Library/CloudStorage/OneDrive-YaleUniversity/postDocProg/intermediates/code_data/revision_figures/'
 
 with plt.style.context('style_paper.mplstyle'):
 
-    f, ax1 = plt.subplots(ncols=4, nrows=1, sharey=False,sharex = True, figsize=[3.54*2,3.54/1.5])
+    f, axes = plt.subplots(
+        ncols=4, nrows=1,
+        sharey=False, sharex=True,
+        figsize=[3.54 * 2, 3.54 / 1.5],
+    )
+
+    rng = np.random.default_rng(seed=0)
+
     for i, region in enumerate(regions):
-        data = figure_4D_data[0][region]['means']
-        means = figure_4D_data[0][region]['means']
-        sems = figure_4D_data[0][region]['sems']
-        # means = [np.mean(d) for d in data]
-        # sems = [np.std(d)/np.sqrt(len(d)) for d in data]
-        
-        # save means and sems for later use and statistical testing
-        # pkl.dump({'means': means, 'sems': sems}, open(os.path.join(path3, f'{region}_removLinearUpdate_stats.pkl'), 'wb'))
-        plt.subplot(1, 4, i+1)
-        plt.bar(range(4), means, yerr=sems,color=colors)
-        
-        plt.title(region)
-        if i ==0:
-            plt.ylabel('Generalization performance')
-            # plt.xticks(range(4), labels, rotation=30)
-            plt.xticks(range(4), labels, rotation=30)
-            # plt.xlabel("Neuron removal condition (n-matched)")
-        plt.ylim(bottom = 0.6)
-        
-    
-    plt.tight_layout()
+        ax = axes[i]
+
+        data = figure_4D_data[region]
+        data_arrays = data['distributions'] 
+        means = data['means']
+        sems = data['sems']
+
+        # ---- Bars (mean) ----
+        x_positions = np.arange(4)
+        bar_width = 0.6
+
+        for j in range(4):
+            ax.bar(
+                x_positions[j], means[j],
+                width=bar_width,
+                color=colors[j],
+                edgecolor='black',
+                alpha=0.7,
+                zorder=2,
+            )
+
+        # ---- Violin overlay showing full distribution ----
+        violin_width = bar_width * 0.85
+        parts = ax.violinplot(
+            data_arrays,
+            positions=x_positions,
+            vert=True,
+            widths=violin_width,
+            showmeans=False,
+            showmedians=False,
+            showextrema=False,
+        )
+        for pc in parts['bodies']:
+            pc.set_facecolor('black')
+            pc.set_edgecolor('none')
+            pc.set_alpha(0.30)
+            pc.set_zorder(3)
+
+        # ---- Error bars on top (mean ± SEM) ----
+        ax.errorbar(
+            x_positions, means,
+            yerr=sems,
+            linestyle='none',
+            color='black',
+            lw=1.0,
+            capsize=2.0,
+            zorder=4,
+        )
+
+        # ---- Axes formatting ----
+        ax.set_title(region)
+        if i == 0:
+            ax.set_ylabel('Generalization performance')
+            ax.set_xticks(x_positions)
+            ax.set_xticklabels(labels, rotation=30)
+        else:
+            ax.set_xticks(x_positions)
+            ax.set_xticklabels(labels, rotation=30)
+        ax.set_ylim(bottom=0.4)
+        ax.spines['top'].set_visible(False)
+        ax.spines['right'].set_visible(False)
+
     fileName = 'fig4D.pdf'
     # plt.savefig(fileName, dpi=300)
-        
-        # 
+
 plt.show()
-
-
-
-
-
-
-
-# #%%
-# figure_4D_data = pkl.load(open('figure_4D_data.pkl', 'rb'))
-# decoStatGeneACCgBladmPFCOfc_with_linear = figure_4D_data['decoStatGeneACCgBladmPFCOfc_with_linear']
-# decoStatGeneACCgBladmPFCOfc_without_linear = figure_4D_data['decoStatGeneACCgBladmPFCOfc_without_linear']
-# decoStatGeneACCgBladmPFCOfcShuffle_with_linear = figure_4D_data['decoStatGeneACCgBladmPFCOfcShuffle_with_linear']
-# decoStatGeneACCgBladmPFCOfcShuffle_without_linear = figure_4D_data['decoStatGeneACCgBladmPFCOfcShuffle_without_linear']
-# decoContGeneACCgBladmPFCOfc_with_linear = figure_4D_data['decoContGeneACCgBladmPFCOfc_with_linear']
-# decoContGeneACCgBladmPFCOfc_without_linear = figure_4D_data['decoContGeneACCgBladmPFCOfc_without_linear']
-# decoContGeneACCgBladmPFCOfcShuffle_with_linear = figure_4D_data['decoContGeneACCgBladmPFCOfcShuffle_with_linear']
-# decoContGeneACCgBladmPFCOfcShuffle_without_linear = figure_4D_data['decoContGeneACCgBladmPFCOfcShuffle_without_linear']
-# #%% plot figure 4D
-# areas = ['BLA','ACCg','dmPFC','OFC']
-# colors = ['#1f77b4', '#9467bd', 'none', 'gray', 'gray']
-# with plt.style.context('style_paper.mplstyle'):
-#     fig, ax = plt.subplots(figsize=(3.54, 3.45/2.2))  # Adjust aspect ratio for horizontal layout
-#     for i, j in enumerate([1,0,2,3]):
-#         plt.bar([i*1], decoStatGeneACCgBladmPFCOfc_with_linear[j], color=colors[0], width=0.25,edgecolor=colors[0],label =  'With linear mixed neurons')
-#         plt.bar([i*1+0.3], decoStatGeneACCgBladmPFCOfc_without_linear[j], color=[], width=0.25,edgecolor=colors[0],label =  'Without linear mixed neurons')
-#         plt.errorbar([i*1], [np.nanmean(decoStatGeneACCgBladmPFCOfcShuffle_with_linear[j])] , yerr=[np.nanstd(decoStatGeneACCgBladmPFCOfcShuffle_with_linear[j])], 
-#                     linestyle='none', color='black', lw=0.1, capsize=0.5, label='Shuffled data ± 1 std')
-#         plt.errorbar([i*1+0.3], [np.nanmean(decoStatGeneACCgBladmPFCOfcShuffle_without_linear[j])] , yerr=[np.nanstd(decoStatGeneACCgBladmPFCOfcShuffle_without_linear[j])], 
-#                     linestyle='none', color='black', lw=0.1, capsize=0.5, label='Shuffled data ± 1 std')
-#     plt.ylabel('State \ngeneralization')
-#     # plt.legend(bbox_to_anchor = [0,1])
-#     plt.xticks([0.15,1.15,2.15,3.15],areas)
-#     fileName = 'fig4D_stateGeneChange.pdf'
-#     # plt.savefig(fileName,dpi = 600)
-# plt.show()
-
-# with plt.style.context('style_paper.mplstyle'):
-#     fig, ax = plt.subplots(figsize=(3.54, 3.45/2.2))  # Adjust aspect ratio for horizontal layout
-    
-#     for i, j in enumerate([1,0,2,3]):
-#         plt.bar([i*1], decoContGeneACCgBladmPFCOfc_with_linear[j], color=colors[1], width=0.25,edgecolor=colors[1],label =  'With linear mixed neurons')
-#         plt.bar([i*1+0.3], decoContGeneACCgBladmPFCOfc_without_linear[j], color=[], width=0.25,edgecolor=colors[1],label =  'Without linear mixed neurons')
-#         plt.errorbar([i*1], [np.nanmean(decoContGeneACCgBladmPFCOfcShuffle_with_linear[j])] , yerr=[np.nanstd(decoContGeneACCgBladmPFCOfcShuffle_with_linear[j]) ], 
-#                     linestyle='none', color='black', lw=0.1, capsize=0.5, label='Shuffled data ± 1 std')
-#         plt.errorbar([i*1+0.3], [np.nanmean(decoContGeneACCgBladmPFCOfcShuffle_without_linear[j])] , yerr=[np.nanstd(decoContGeneACCgBladmPFCOfcShuffle_without_linear[j])], 
-#                     linestyle='none', color='black', lw=0.1, capsize=0.5, label='Shuffled data ± 1 std')
-#     plt.ylabel('Content\ngeneralization')
-#     # plt.legend(bbox_to_anchor = [0,1])
-#     plt.xticks([0.15,1.15,2.15,3.15],areas)
-#     fileName = 'fig4D_contGeneChange.pdf'
-#     # plt.savefig(fileName,dpi = 600)
-# plt.show()
 #%% --------- figure 5 ---------
 #%% load figure 5A data
 figure_5A_data = pkl.load(open('figure_5A_data.pkl', 'rb'))
@@ -816,72 +873,103 @@ with plt.style.context('style_paper.mplstyle'):
 plt.show()
 #%% import figure 5B data
 figure_5B_data = pkl.load(open('figure_5B_data.pkl', 'rb'))
-content_directionality_index_mean = figure_5B_data['content_directionality_index_mean']
-content_directionality_index_SEMs = figure_5B_data['content_directionality_index_SEMs']
-state_directionality_index_mean = figure_5B_data['state_directionality_index_mean']
-state_directionality_index_SEMs = figure_5B_data['state_directionality_index_SEMs']
-#%% plot figure 5B
-#% plot content Directionality index
-with plt.style.context('style_paper.mplstyle'):
-    fig, ax = plt.subplots(figsize=(3.54/2, 3.54/2))
-    # Define y positions with more spacing for selected pairs
-    y_positions = np.array([1, 2, 3, 4]) * 1.5  
-    # Add alternating background colors for separation
-    for i in range(len(y_positions)):
-        ax.axhspan(y_positions[i] - 0.5, y_positions[i] + 0.5, color='lightgray' if i % 2 == 0 else 'white', alpha=0.3)
-    # Plot bars with error bars
-    ax.barh(y_positions, content_directionality_index_mean, xerr=content_directionality_index_SEMs, capsize=3, color='gray', edgecolor='black')
-    # Set labels
-    ax.set_xlabel('Directionality Index')
-    ax.set_yticks(y_positions)
-    # Define left and right y-tick labels for selected pairs
-    ytick_labels_left = ['BLA → OFC', 'ACCg → OFC', 'ACCg → BLA', 'BLA → dmPFC']
-    ytick_labels_right = ['OFC → BLA', 'OFC → ACCg', 'BLA → ACCg', 'dmPFC → BLA']
-    ax.set_yticklabels(ytick_labels_left)
-    # Add right-side y-axis with mirrored labels
-    ax_right = ax.twinx()
-    ax_right.set_yticks(y_positions)
-    ax_right.set_yticklabels(ytick_labels_right)
-    ax_right.set_ylim(ax.get_ylim())  # Match y-limits
-    # Grid lines
-    ax.xaxis.grid(True, linestyle='--', alpha=0.6)
-    # Show the right y-axis line
-    ax_right.spines['right'].set_visible(True)
-    ax_right.spines['right'].set_color('black')  
-    ax_right.spines['right'].set_linewidth(1)
-    plt.tight_layout()
-    fileName = 'fig5B_content_func_conn'+'.pdf'
-    # plt.savefig(fileName, bbox_inches="tight", dpi=600)
-plt.show()
+# ============================================================
+# Reusable plotting function
+# ============================================================
+def plot_directionality_box(figure_5B_data, primitive, pair_keys, save_name=None):
+    """
+    Plot horizontal box plot of directionality indices for a list of region pairs.
 
-#% plot state Directionality index
-with plt.style.context('style_paper.mplstyle'):
-    fig, ax = plt.subplots(figsize=(3.54/2, 3.54/2))
-    # Define y positions with more spacing for the selected pairs
-    y_positions = np.array([1, 2]) * 1.5  
-    # Add alternating background colors
-    for i in range(len(y_positions)):
-        ax.axhspan(y_positions[i] - 0.5, y_positions[i] + 0.5, color='lightgray' if i % 2 == 0 else 'white', alpha=0.3)
-    # Plot bars with error bars
-    ax.barh(y_positions, state_directionality_index_mean, xerr=state_directionality_index_SEMs, capsize=3, color='gray', edgecolor='black')
-    # Set labels
-    ax.set_xlabel('Directionality Index')
-    ax.set_yticks(y_positions)
-    # Define left and right y-tick labels for selected pairs
-    ytick_labels_left = ['ACCg → BLA', 'BLA → dmPFC']
-    ytick_labels_right = ['BLA → ACCg', 'dmPFC → BLA']
-    ax.set_yticklabels(ytick_labels_left)
-    # Add right-side y-axis with mirrored labels
-    ax_right = ax.twinx()
-    ax_right.set_yticks(y_positions)
-    ax_right.set_yticklabels(ytick_labels_right)
-    ax_right.set_ylim(ax.get_ylim())
-    ax.xaxis.grid(True, linestyle='--', alpha=0.6)
-    ax_right.spines['right'].set_visible(True)
-    ax_right.spines['right'].set_color('black')  
-    ax_right.spines['right'].set_linewidth(1)
-    fileName = 'fig5B_state_func_conn'+'.pdf'
-    # plt.savefig(fileName, bbox_inches="tight", dpi=600)
-plt.show()
+    Parameters
+    ----------
+    figure_5B_data : dict
+        Loaded data dictionary.
+    primitive : str
+        'content' or 'state'.
+    pair_keys : list of str
+        Ordered list of region pair keys (e.g. ['Bla_Ofc', 'Accg_Ofc', ...]).
+        Plotted from bottom to top in the order given.
+    save_name : str or None
+        If provided, saves figure as PDF.
+    """
+    with plt.style.context('style_paper.mplstyle'):
+        fig, ax = plt.subplots(figsize=(3.54 / 2, 3.54 / 2))
 
-# %%
+        n_pairs = len(pair_keys)
+        y_positions = np.arange(1, n_pairs + 1) * 1.5
+
+        # Pull distributions and labels in given order
+        distributions = [figure_5B_data[primitive][k]['distribution'] for k in pair_keys]
+        ytick_labels_left  = [figure_5B_data[primitive][k]['left_label']  for k in pair_keys]
+        ytick_labels_right = [figure_5B_data[primitive][k]['right_label'] for k in pair_keys]
+
+        # Alternating background
+        for i in range(n_pairs):
+            ax.axhspan(
+                y_positions[i] - 0.5, y_positions[i] + 0.5,
+                color='lightgray' if i % 2 == 0 else 'white',
+                alpha=0.3, zorder=1,
+            )
+
+        # Box plot
+        widths = 0.55 if n_pairs <= 2 else 0.65
+        bp = ax.boxplot(
+            distributions,
+            positions=y_positions,
+            vert=False,
+            widths=widths,
+            patch_artist=True,
+            showfliers=False,
+            medianprops={'color': 'black', 'linewidth': 1.5 if n_pairs <= 2 else 1.0},
+            boxprops={'linewidth': 0.6, 'edgecolor': 'black'},
+            whiskerprops={'linewidth': 0.6, 'color': 'black'},
+            capprops={'linewidth': 0.6, 'color': 'black'},
+            zorder=3,
+        )
+        face_alpha = 0.4 if n_pairs <= 2 else 0.25
+        for box in bp['boxes']:
+            box.set_facecolor('black')
+            box.set_alpha(face_alpha)
+
+        # Zero reference line
+        ax.axvline(0, color='black', linestyle=':', linewidth=0.7, alpha=0.6, zorder=1.5)
+
+        # Axes
+        ax.set_xlabel('Directionality Index')
+        ax.set_yticks(y_positions)
+        ax.set_yticklabels(ytick_labels_left)
+
+        ax_right = ax.twinx()
+        ax_right.set_yticks(y_positions)
+        ax_right.set_yticklabels(ytick_labels_right)
+        ax_right.set_ylim(ax.get_ylim())
+
+        ax.xaxis.grid(True, linestyle='--', alpha=0.6)
+        ax_right.spines['right'].set_visible(True)
+        ax_right.spines['right'].set_color('black')
+        ax_right.spines['right'].set_linewidth(1)
+
+        plt.tight_layout()
+
+        # if save_name is not None:
+        #     plt.savefig(os.path.join(dataPath, save_name),
+        #                 bbox_inches='tight', dpi=600)
+    plt.show()
+# ============================================================
+# State plot (2 region pairs)
+# ============================================================
+plot_directionality_box(
+    figure_5B_data,
+    primitive='state',
+    pair_keys=['Accg_Bla', 'Bla_Dmpfc'],   # bottom → top
+    save_name='fig5B_state_func_conn'+'.pdf',
+)
+# ============================================================
+# Content plot (4 region pairs)
+# ============================================================
+plot_directionality_box(
+    figure_5B_data,
+    primitive='content',
+    pair_keys=['Bla_Ofc', 'Accg_Ofc', 'Accg_Bla', 'Bla_Dmpfc'],  # bottom → top
+    save_name='fig5B_content_func_conn'+'.pdf',
+)
