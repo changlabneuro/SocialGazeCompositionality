@@ -4,6 +4,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
+import scipy.stats as stats
 import pickle as pkl
 import matplotlib.colors as mcolors
 import matplotlib.collections as mcoll
@@ -14,10 +15,9 @@ from scipy.stats import chi2
 dataS2 = pkl.load(open('figure_S2_data.pkl', 'rb'))
 sociFracMartMiniBlocResh = dataS2['sociFracMartMiniBlocResh']
 pupiMartMiniBlocResh = dataS2['pupiMartMiniBlocResh']
-spearColl_trans = dataS2['spearColl_trans']
+pearColl_trans = dataS2['pearColl_trans']
 sociFracMartMiniBloc = dataS2['sociFracMartMiniBloc']
 pupiMartMiniBloc = dataS2['pupiMartMiniBloc']
-
 #%% plot figure S2A
 inpuData = copy.deepcopy(sociFracMartMiniBlocResh)
 with plt.style.context('style_paper.mplstyle'):
@@ -70,6 +70,10 @@ with plt.style.context('style_paper.mplstyle'):
     # plt.savefig(fileName,dpi = 600)
 plt.show()
 
+print(stats.ttest_1samp(pearColl_trans, 0))
+
+
+
 
 #%% plot figure S2C
 all_stateIndex = []
@@ -110,10 +114,10 @@ with plt.style.context('style_paper.mplstyle'):
     plt.figure(figsize=(3.54/1.5, 3.54/2))
 # Histogram of Fisher Z transformed correlations
     # plt.figure(figsize=(3.54/2, 3.54/3))
-    plt.hist(spearColl_trans, bins=10, edgecolor='black', alpha=0.7, color = '#1f77b4')
+    plt.hist(pearColl_trans, bins=10, edgecolor='black', alpha=0.7, color = '#1f77b4')
     
     # Calculate the mean of the Fisher Z-transformed correlations
-    mean_z = np.mean(spearColl_trans)
+    mean_z = np.mean(pearColl_trans)
     
     # Plot the red line for the mean
     plt.axvline(mean_z, color='red', linestyle='dashed', linewidth=1)
@@ -582,7 +586,10 @@ plt.show()
 #%% import figure S10 data
 dataS10 = pkl.load(open('figure_S10_data.pkl', 'rb'))
 PSTHColl = dataS10['PSTHColl']
+
 examNeurDataColl = dataS10['examNeurDataColl']
+
+
 #%% helper function for plotting mean with shaded error bars
 def plot_mean_with_shade(data, label, color, linestyle='-', alpha=0.3,
                          edge_alpha=1.0, edge_lw=0.8, edge_ls='-',timepoints = np.arange(200)):
@@ -631,57 +638,94 @@ for i in PSTHColl.keys():
         plt.show()
         plt.close()
 #%% plot example neuron firing rate bar plot (face vs object, high vs low state)
+
 for i in examNeurDataColl.keys():
-    print(i)
-    means = examNeurDataColl[i]['means']
-    sems = examNeurDataColl[i]['sems']
+    # means = examNeurDataColl[i]['means']
+    # sems = examNeurDataColl[i]['sems']
+    counts = examNeurDataColl[i]['counts']
+    df = examNeurDataColl[i]['df']
+    normFiringRates = df['FiringRate'].values
     x_labels = ['Face', 'Object']
     x = np.arange(len(x_labels))
     bar_width = 0.35
     with plt.style.context('style_paper.mplstyle'):
-        f, ax = plt.subplots(ncols=1, nrows=1, sharey=False, sharex=False, figsize=[3.54/2, 3.54/2.5])
-        # Colors
+        fig, ax = plt.subplots(
+            ncols=1,
+            nrows=1,
+            figsize=[3.54 / 2, 3.54 / 2.5]
+        )
         face_color = '#e97f26'
         object_color = '#6bba44'
-        
-        # Plot bars
         for ii, content in enumerate(x_labels):
-            high_color = face_color if content == 'Face' else object_color
-        
-            # High state = filled
-            ax.bar(x[ii] - bar_width/1.8,
-                   means[content, 'High state'],
-                   yerr=sems[content, 'High state'],
-                   width=bar_width,
-                   color=high_color,
-                   edgecolor=high_color,
-                   label='High state' if i == 0 else "")
-        
-            # Low state = empty with matching edge color
-            ax.bar(x[ii] + bar_width/1.8,
-                   means[content, 'Low state'],
-                   yerr=sems[content, 'Low state'],
-                   width=bar_width,
-                   color='white',
-                   ls = '--',
-                   edgecolor=high_color,
-                   linewidth=1.5,
-                   label='Low state' if i == 0 else "")
-        
-        # Labels and layout
+            color = face_color if content == 'Face' else object_color
+            x_high = x[ii] - bar_width / 1.8
+            x_low = x[ii] + bar_width / 1.8
+
+            high_key = (content, 'High state')
+            low_key = (content, 'Low state')
+
+            high_vals = df[
+                (df['Content'] == content)
+                & (df['State'] == 'High state')
+            ]['FiringRate'].values
+
+            low_vals = df[
+                (df['Content'] == content)
+                & (df['State'] == 'Low state')
+            ]['FiringRate'].values
+            # -------------------------
+            # Boxplot as distribution summary
+            # -------------------------
+            bp = ax.boxplot(
+                [high_vals, low_vals],
+                positions=[x_high, x_low],
+                widths=0.22,
+                patch_artist=True,
+                showfliers=False,
+                medianprops={
+                    'color': 'black',
+                    'linewidth': 1.0
+                },
+                boxprops={
+                    'linewidth': 1.0
+                },
+                whiskerprops={
+                    'linewidth': 0.8
+                },
+                capprops={
+                    'linewidth': 0.8
+                },
+                zorder=2
+            )
+            bp['boxes'][0].set_facecolor(color)
+            bp['boxes'][0].set_alpha(0.30)
+            bp['boxes'][0].set_edgecolor(color)
+            bp['boxes'][1].set_facecolor('white')
+            bp['boxes'][1].set_alpha(1.0)
+            bp['boxes'][1].set_edgecolor(color)
+            bp['boxes'][1].set_linestyle('--')
+            for whisker in bp['whiskers']:
+                whisker.set_color(color)
+            for cap in bp['caps']:
+                cap.set_color(color)
         ax.set_xticks(x)
         ax.set_xticklabels(x_labels)
         ax.set_xlabel('Content')
-        ax.set_ylabel("Firing rate\n(normalized)")
-        # ax.set_ylim(0, 1)
-        ax.legend(frameon=False, loc='best')
-        # ax.set_title(f"Neuron {i}")
-        
-        fileName = 'figS10_example_neur_inde_' + str(i) + '_update_color.pdf'
+        ax.set_ylabel('Firing rate\n(normalized)')
+        # ax.set_ylim(0, 1.12)
+        ax.spines['top'].set_visible(False)
+        ax.spines['right'].set_visible(False)
+        fileName = (
+            'figS10_example_neur'
+            + '_inde_' 
+            + str(i)
+            + '_'
+            + '_boxplot_update.pdf'
+        )
         plt.tight_layout()
-        # plt.savefig( fileName, dpi=300)
-        plt.show()
-        plt.close()
+        # Uncomment to save
+        # plt.savefig(figPath + fileName, dpi=300, bbox_inches='tight')
+    plt.show()
 #%% --------- figure S11 ---------    
 #%% import figure S11 data
 dataS11 = pkl.load(open('figure_S11_data.pkl', 'rb'))
@@ -1012,109 +1056,165 @@ with plt.style.context('style_paper.mplstyle'):
     # plt.savefig(fileName,bbox_inches="tight",dpi = 600)
     
 plt.show()
-#%% plot state Directionality index
-with plt.style.context('style_paper.mplstyle'):
+#%% load figure S16B data for state and content directionality index distributions (for box plot)
+dataS16B = pkl.load(open('figure_S16B.pkl', 'rb'))
+directionality_index_Accg_Bla_state = dataS16B['Accg_Bla_state']
+directionality_index_Bla_Dmpfc_state = dataS16B['Bla_Dmpfc_state']
+directionality_index_Bla_Ofc_content = dataS16B['Bla_Ofc_content']
+directionality_index_Accg_Bla_content = dataS16B['Accg_Bla_content']
 
+#%% plot box plots for directionality index distributions, with alternating background and dual y-axis labels
+with plt.style.context('style_paper.mplstyle'):
     fig, ax = plt.subplots(figsize=(3.54/2, 3.54/2))
 
-    # Define y positions with more spacing for selected pairs
-    y_positions = np.array([1, 2]) * 1.5  
+    # Y positions
+    y_positions = np.array([1, 2]) * 1.5
 
-    # Define directionality index means and errors for selected pairs
-    means = copy.deepcopy(state_directionality_index_mean)
-    errors = copy.deepcopy(state_directionality_index_SEMs)
+    # Full distributions
+    distributions = [
+        np.asarray(directionality_index_Accg_Bla_state).flatten(),
+        np.asarray(directionality_index_Bla_Dmpfc_state).flatten(),
+    ]
+    distributions = [d[~np.isnan(d)] for d in distributions]
 
-    # Add alternating background colors
+    means = [np.nanmean(d) for d in distributions]
+    errors = [np.nanstd(d) / np.sqrt(len(d)) for d in distributions]
+
+    # Alternating background
     for i in range(len(y_positions)):
-        ax.axhspan(y_positions[i] - 0.5, y_positions[i] + 0.5,
-                   color='lightgray' if i % 2 == 0 else 'white', alpha=0.3)
+        ax.axhspan(
+            y_positions[i] - 0.5,
+            y_positions[i] + 0.5,
+            color='lightgray' if i % 2 == 0 else 'white',
+            alpha=0.3,
+            zorder=1,
+        )
 
-    # Plot bars with error bars
-    ax.barh(y_positions, means, xerr=errors, capsize=3,
-            color='gray', edgecolor='black')
+    # ---- Box plot ----
+    bp = ax.boxplot(
+        distributions,
+        positions=y_positions,
+        vert=False,
+        widths=0.55,
+        patch_artist=True,
+        showfliers=False,
+        medianprops={'color': 'black', 'linewidth': 1.5},
+        boxprops={'linewidth': 0.6, 'edgecolor': 'black'},
+        whiskerprops={'linewidth': 0.6, 'color': 'black'},
+        capprops={'linewidth': 0.6, 'color': 'black'},
+        zorder=3,
+    )
 
-    # Set labels
+    for box in bp['boxes']:
+        box.set_facecolor('black')
+        box.set_alpha(0.4)
+
+    # ---- Reference line ----
+    ax.axvline(
+        0,
+        color='black',
+        linestyle=':',
+        linewidth=0.7,
+        alpha=0.6,
+        zorder=1.5,
+    )
+
+    # ---- Axes ----
     ax.set_xlabel('Directionality Index')
     ax.set_yticks(y_positions)
 
-    # Define left and right y-tick labels
     ytick_labels_left = ['ACCg → BLA', 'BLA → dmPFC']
     ytick_labels_right = ['BLA → ACCg', 'dmPFC → BLA']
-    
+
     ax.set_yticklabels(ytick_labels_left)
 
-    # Add right-side y-axis with mirrored labels
     ax_right = ax.twinx()
     ax_right.set_yticks(y_positions)
     ax_right.set_yticklabels(ytick_labels_right)
     ax_right.set_ylim(ax.get_ylim())
 
-    # Improve separation with grid lines
     ax.xaxis.grid(True, linestyle='--', alpha=0.6)
 
-    # Show the right y-axis line
     ax_right.spines['right'].set_visible(True)
     ax_right.spines['right'].set_color('black')
     ax_right.spines['right'].set_linewidth(1)
 
     plt.tight_layout()
 
-    fileName = 'figS16B_CCA' + 'Directionality_index' + '_func_conn_state' + '_BLAonly_without_linear_mixed_cells.pdf'
-    # plt.savefig( fileName, bbox_inches="tight", dpi=600)
+    fileName = 'figS16B_CCA_Directionality_index_func_conn_state_BLAonly_without_linear_mixed_cells.pdf'
+    # plt.savefig(dataPath + fileName, bbox_inches='tight', dpi=600)
+
 plt.show()
-#%% plot content Directionality index
 
 with plt.style.context('style_paper.mplstyle'):
 
     fig, ax = plt.subplots(figsize=(3.54/2, 3.54/2))
 
-    # Define y positions with more spacing for selected pairs
-    y_positions = np.array([1, 2]) * 1.5  
+    # Y positions
+    y_positions = np.array([1, 2]) * 1.5
 
-    # Define directionality index means and errors for selected pairs
-    means = copy.deepcopy(content_directionality_index_mean)
-    errors = copy.deepcopy(content_directionality_index_SEMs)
-    
-    # Add alternating background colors for separation
+    # Full distributions (1000 iterations each)
+    distributions = [
+        np.asarray(directionality_index_Bla_Ofc_content).flatten(),
+        np.asarray(directionality_index_Accg_Bla_content).flatten(),
+    ]
+    distributions = [d[~np.isnan(d)] for d in distributions]
+
+    means = [np.nanmean(d) for d in distributions]
+    errors = [np.nanstd(d) / np.sqrt(len(d)) for d in distributions]
+
+    # Alternating background
     for i in range(len(y_positions)):
-        ax.axhspan(y_positions[i] - 0.5, y_positions[i] + 0.5,
-                   color='lightgray' if i % 2 == 0 else 'white', alpha=0.3)
+        ax.axhspan(
+            y_positions[i] - 0.5, y_positions[i] + 0.5,
+            color='lightgray' if i % 2 == 0 else 'white',
+            alpha=0.3,
+            zorder=1,
+        )
 
-    # Plot bars with error bars
-    ax.barh(y_positions, means, xerr=errors, capsize=3,
-            color='gray', edgecolor='black')
+    # ---- Box plot ----
+    bp = ax.boxplot(
+        distributions,
+        positions=y_positions,
+        vert=False,
+        widths=0.55,
+        patch_artist=True,
+        showfliers=False,
+        medianprops={'color': 'black', 'linewidth': 1.5},
+        boxprops={'linewidth': 0.6, 'edgecolor': 'black'},
+        whiskerprops={'linewidth': 0.6, 'color': 'black'},
+        capprops={'linewidth': 0.6, 'color': 'black'},
+        zorder=3,
+    )
+    for box in bp['boxes']:
+        box.set_facecolor('black')
+        box.set_alpha(0.4)
 
-    # Set labels
+    # ---- Reference line ----
+    ax.axvline(0, color='black', linestyle=':', linewidth=0.7, alpha=0.6, zorder=1.5)
+
+    # ---- Axes ----
     ax.set_xlabel('Directionality Index')
     ax.set_yticks(y_positions)
 
-    # Define left and right y-tick labels for selected connections
-    ytick_labels_left = ['BLA → OFC', 'ACCg → BLA']
+    ytick_labels_left  = ['BLA → OFC', 'ACCg → BLA']
     ytick_labels_right = ['OFC → BLA', 'BLA → ACCg']
-
     ax.set_yticklabels(ytick_labels_left)
 
-    # Add right-side y-axis with mirrored labels
     ax_right = ax.twinx()
     ax_right.set_yticks(y_positions)
     ax_right.set_yticklabels(ytick_labels_right)
-    ax_right.set_ylim(ax.get_ylim())  # Match y-limits
+    ax_right.set_ylim(ax.get_ylim())
 
-    # Grid lines
     ax.xaxis.grid(True, linestyle='--', alpha=0.6)
-
-    # Show the right y-axis line
     ax_right.spines['right'].set_visible(True)
     ax_right.spines['right'].set_color('black')
     ax_right.spines['right'].set_linewidth(1)
 
     plt.tight_layout()
-
-    fileName = 'figS16B_CCA' + 'Directionality_index' + '_func_conn_content' + '_BLAonly_without_linear_mixed_cells.pdf'
-    # plt.savefig(fileName, bbox_inches="tight", dpi=600)
+    fileName = 'figS15B_CCA_Directionality_index_func_conn_content_BLAonly_without_linear_mixed_cells.pdf'
+    # plt.savefig(dataPath + fileName, bbox_inches='tight', dpi=600)
 
 plt.show()
-
-
 
 # %%
