@@ -10,7 +10,7 @@ reported in the manuscript.
 - `figure_*.pkl`: serialized numerical results used for figure generation
 - `codes_for_figures1-5.py`: plotting code for main figures
 - `codes_for_supplementary_figuresS2-S16.py`: plotting code for supplementary figures
-- `source_data/`: Excel files containing numerical source data for each figure
+- `source_data.xlsx`: Excel files containing numerical source data for each figure
 - `style_paper.mplstyle`: shared plotting style
 
 ## Reproducibility Notes
